@@ -46,3 +46,22 @@ const note=document.createElement("p");note.textContent="Borrador local para rev
 }catch{if(v===epoch)out.textContent="No se pudo preparar la presentación.";}}
 buttons[0].onclick=load;buttons[1].onclick=prepare;sel.onchange=()=>{epoch++;out.replaceChildren();};company.addEventListener("change",load);new MutationObserver(load).observe(company,{childList:true});new MutationObserver(load).observe(root,{attributes:true,attributeFilter:["hidden"]});supabaseClient.auth.onAuthStateChange(()=>{epoch++;sel.replaceChildren();out.replaceChildren();setTimeout(load,0);});load();
 })();
+
+
+(()=>{"use strict";
+const root=document.getElementById("commercialPanel"),company=document.getElementById("commercialCompany"),panel=document.getElementById("behavioralPanel");if(!root||!company||!panel)return;
+const section=document.createElement("section");section.innerHTML='<h4>SHARKZEN Follow-up</h4><p>Seguimientos vencidos con autorización de contacto. Borradores locales para revisión; no se realizan envíos.</p><label>Seguimiento pendiente<select></select></label><button type="button">Actualizar agenda</button><button type="button">Preparar seguimiento</button><div role="status" aria-live="polite"></div>';panel.append(section);
+const sel=section.querySelector("select"),out=section.querySelector("[role=status]"),buttons=section.querySelectorAll("button");let epoch=0;
+const eligible=(cid)=>supabaseClient.from("leads").select("id,display_name,intent,stage,follow_up_at").eq("company_id",cid).not("consent_at","is",null).is("opted_out_at",null).not("stage","in","(closed,converted)").lte("follow_up_at",new Date().toISOString());
+async function load(){const v=++epoch,cid=company.value;sel.replaceChildren(new Option("Selecciona un seguimiento",""));out.replaceChildren();if(!cid||root.hidden)return;try{const {data,error}=await eligible(cid).order("follow_up_at",{ascending:true}).limit(100);if(v!==epoch)return;if(error)throw error;for(const l of data)sel.append(new Option(l.display_name+" · "+new Date(l.follow_up_at).toLocaleString("es-MX",{timeZone:"America/Mexico_City"}),l.id));if(!data.length)out.textContent="No hay seguimientos vencidos elegibles.";}catch{if(v===epoch)out.textContent="No se pudo consultar la agenda.";}}
+async function prepare(){const v=++epoch,cid=company.value,id=sel.value;out.replaceChildren();if(!id||!cid||root.hidden)return;try{
+const {data:l,error}=await eligible(cid).eq("id",id).maybeSingle();if(v!==epoch)return;if(error||!l){out.textContent="Seguimiento no disponible o sin autorización.";return;}
+const a=await supabaseClient.from("lead_assessments").select("style").eq("lead_id",id).maybeSingle();if(v!==epoch)return;if(a.error)throw a.error;
+const topic=l.intent==="purchase"?"los productos":l.intent==="recruitment"?"las condiciones de distribución":"la información comercial";
+const stages={new:"¿Te gustaría conocer más sobre "+topic+"?",qualified:"¿Hay alguna duda sobre "+topic+" que podamos aclarar?",presented:"¿Te gustaría revisar algún punto de la información presentada?",referred:"¿Necesitas ayuda para consultar las condiciones oficiales?"};
+const styles={direct:"Podemos revisar los puntos principales.",analytical:"Podemos revisar la documentación oficial.",friendly:"Podemos continuar a tu ritmo.",expressive:"Podemos revisar las opciones que más te interesen."};
+const draft=document.createElement("textarea");draft.rows=5;draft.readOnly=true;draft.setAttribute("aria-label","Borrador de seguimiento");draft.value=(stages[l.stage]||"¿Deseas continuar la conversación?")+" "+(styles[a.data?.style]||"")+ " Si prefieres no recibir más información, indícanoslo.";
+const note=document.createElement("p");note.textContent="Revisa el historial y la autorización antes de contactar. Preparar este borrador no registra un contacto ni cambia la fecha de seguimiento.";out.append(note,draft);
+}catch{if(v===epoch)out.textContent="No se pudo preparar el seguimiento.";}}
+buttons[0].onclick=load;buttons[1].onclick=prepare;sel.onchange=()=>{epoch++;out.replaceChildren();};company.addEventListener("change",load);new MutationObserver(load).observe(company,{childList:true});new MutationObserver(load).observe(root,{attributes:true,attributeFilter:["hidden"]});supabaseClient.auth.onAuthStateChange(()=>{epoch++;sel.replaceChildren();out.replaceChildren();setTimeout(load,0);});load();
+})();
