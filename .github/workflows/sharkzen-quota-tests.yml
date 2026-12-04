@@ -2,7 +2,7 @@ name: SHARKZEN isolated quota tests
 on:
   push:
     branches: [development-inf3x]
-    paths: ['supabase/tests/ai_quota_isolated.sql','supabase/migrations/20261204049000_ai_global_request_limit.sql','.github/workflows/sharkzen-quota-tests.yml']
+    paths: ['supabase/tests/ai_quota_isolated.sql','supabase/tests/ai_quota_concurrent.sh','supabase/migrations/20261204049000_ai_global_request_limit.sql','.github/workflows/sharkzen-quota-tests.yml']
 permissions:
   contents: read
 jobs:
@@ -18,5 +18,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: psql -h localhost -U postgres -d postgres -f supabase/tests/ai_quota_isolated.sql
+        env:
+          PGPASSWORD: synthetic-test-only
+
+      - run: bash supabase/tests/ai_quota_concurrent.sh
         env:
           PGPASSWORD: synthetic-test-only
