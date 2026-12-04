@@ -9,6 +9,7 @@
   <title>Ventas Inteligentes | Plataforma SaaS</title>
 
   <link rel="stylesheet" href="styles.css?v=3">
+<style>#commercialPanel [hidden],#commercialPanel[hidden]{display:none!important}#commercialCompany{background:#080F1D;color:inherit;padding:12px;max-width:100%}</style>
 </head>
 
 <body>
@@ -38,7 +39,7 @@
 
         <p>
           Administra productos, encuentra compradores,
-          automatiza conversaciones y procesa ventas
+          automatiza conversaciones y dirige compradores a enlaces oficiales
           desde una sola plataforma.
         </p>
 
@@ -90,6 +91,7 @@
 
       
 <div id="userInfo"></div>
+<section id="commercialPanel" class="products-panel" hidden><h3>Mi perfil comercial</h3><p>Configura tus enlaces de compra y afiliación. No se publicarán hasta validar el dominio oficial.</p><label for="commercialCompany">Empresa</label><select id="commercialCompany"></select><p role="status" aria-live="polite"></p><form hidden><label>Nombre comercial<input name="display_name" required maxlength="150"></label><label>Enlace de compra<input name="purchase_url" type="url" maxlength="2048"></label><label>Enlace de afiliación<input name="recruitment_url" type="url" maxlength="2048"></label><button class="primary-button" type="submit">Guardar perfil</button></form></section>
 
 <section id="productsPanel" class="products-panel hidden">
 
@@ -245,5 +247,6 @@
 <script src="app.js?v=6"></script>
 
 
+<script src="commercial.js?v=1"></script>
 </body>
 </html>
