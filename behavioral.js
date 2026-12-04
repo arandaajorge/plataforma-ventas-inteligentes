@@ -28,3 +28,21 @@ const summary=document.createElement("p");summary.textContent=count+" oportunida
 }catch{if(v===epoch)out.textContent="No se pudieron consultar las oportunidades.";}}
 filter.onchange=load;section.querySelector("button").onclick=load;company.addEventListener("change",load);new MutationObserver(load).observe(company,{childList:true});new MutationObserver(load).observe(root,{attributes:true,attributeFilter:["hidden"]});supabaseClient.auth.onAuthStateChange(()=>{epoch++;out.replaceChildren();setTimeout(load,0);});load();
 })();
+
+
+(()=>{"use strict";
+const root=document.getElementById("commercialPanel"),company=document.getElementById("commercialCompany"),panel=document.getElementById("behavioralPanel");if(!root||!company||!panel)return;
+const section=document.createElement("section");section.innerHTML='<h4>SHARKZEN Recruitment</h4><p>Preparación supervisada de presentaciones de negocio para prospectos interesados.</p><label>Prospecto<select></select></label><button type="button">Actualizar candidatos</button><button type="button">Preparar presentación</button><div role="status" aria-live="polite"></div>';panel.append(section);
+const sel=section.querySelector("select"),out=section.querySelector("[role=status]"),buttons=section.querySelectorAll("button");let epoch=0;
+async function load(){const v=++epoch,cid=company.value;sel.replaceChildren(new Option("Selecciona un candidato",""));out.replaceChildren();if(!cid||root.hidden)return;try{const {data,error}=await supabaseClient.from("leads").select("id,display_name").eq("company_id",cid).eq("intent","recruitment").not("consent_at","is",null).is("opted_out_at",null).not("stage","in","(closed,converted)").order("created_at",{ascending:false}).limit(100);if(v!==epoch)return;if(error)throw error;for(const l of data)sel.append(new Option(l.display_name,l.id));if(!data.length)out.textContent="No hay candidatos elegibles.";}catch{if(v===epoch)out.textContent="No se pudieron consultar los candidatos.";}}
+async function prepare(){const v=++epoch,cid=company.value,id=sel.value;out.replaceChildren();if(!id||!cid||root.hidden)return;try{
+const l=await supabaseClient.from("leads").select("id").eq("id",id).eq("company_id",cid).eq("intent","recruitment").not("consent_at","is",null).is("opted_out_at",null).not("stage","in","(closed,converted)").maybeSingle();if(v!==epoch)return;if(l.error||!l.data){out.textContent="Candidato no disponible o sin autorización.";return;}
+const a=await supabaseClient.from("lead_assessments").select("style,experience,team,interest").eq("lead_id",id).maybeSingle();if(v!==epoch)return;if(a.error)throw a.error;
+const styles={direct:"Podemos revisar los requisitos y condiciones de distribución en un resumen ejecutivo.",expressive:"¿Te gustaría conocer el proyecto mediante una presentación?",friendly:"Podemos revisar el proceso de incorporación a tu ritmo y sin compromiso.",analytical:"Podemos revisar la documentación, los costos y las condiciones oficiales."};
+const intro=styles[a.data?.style]||"¿Te gustaría conocer las condiciones oficiales del negocio?";
+const team=a.data?.team===1&&a.data?.experience===2?" Si te interesa, podemos revisar también las responsabilidades de coordinación de equipos.":"";
+const draft=document.createElement("textarea");draft.rows=5;draft.readOnly=true;draft.setAttribute("aria-label","Borrador para revisión");draft.value=intro+team+" La incorporación es voluntaria y no implica ingresos garantizados. ¿Qué información deseas revisar primero?";
+const note=document.createElement("p");note.textContent="Borrador local para revisión humana. Verifica condiciones oficiales y autorización antes de contactar. No se envía automáticamente.";out.append(note,draft);
+}catch{if(v===epoch)out.textContent="No se pudo preparar la presentación.";}}
+buttons[0].onclick=load;buttons[1].onclick=prepare;sel.onchange=()=>{epoch++;out.replaceChildren();};company.addEventListener("change",load);new MutationObserver(load).observe(company,{childList:true});new MutationObserver(load).observe(root,{attributes:true,attributeFilter:["hidden"]});supabaseClient.auth.onAuthStateChange(()=>{epoch++;sel.replaceChildren();out.replaceChildren();setTimeout(load,0);});load();
+})();
