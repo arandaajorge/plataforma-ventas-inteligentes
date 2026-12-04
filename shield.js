@@ -1,0 +1,16 @@
+(()=>{"use strict";
+const root=document.getElementById("commercialPanel");if(!root)return;
+const panel=document.createElement("section");
+panel.innerHTML='<h3>Zentrix Shield · Revisión preventiva</h3><p>Evaluación local por reglas. No garantiza cumplimiento ni aprobación de ninguna red.</p><form><label>Canal<select name="channel"><option value="meta_ads">Facebook / Instagram Ads</option><option value="marketplace">Facebook Marketplace</option><option value="organic">Publicación orgánica</option><option value="web">Zentrix Market</option></select></label><label>Tipo de contenido<select name="kind"><option value="product">Producto</option><option value="supplement">Suplemento</option><option value="recruitment">Oportunidad multinivel</option></select></label><label>Texto<textarea name="body" required maxlength="10000"></textarea></label><button type="submit">Revisar contenido</button></form><div role="status" aria-live="polite"></div>';
+root.append(panel);
+const form=panel.querySelector("form"),out=panel.querySelector("[role=status]");
+const normalize=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+form.onsubmit=e=>{e.preventDefault();const f=new FormData(form),s=normalize(String(f.get("body"))),channel=f.get("channel"),kind=f.get("kind"),flags=[];
+if(/\b(cura|curar|cura definitiva|elimina enfermedades|reemplaza medicamentos|sin efectos secundarios)\b/.test(s))flags.push("Posible afirmación médica no sustentada. Revisar evidencia y normativa.");
+if(/\b(ingresos garantizados|dinero facil|sin trabajar|hazte rico|ganancias aseguradas|libertad financiera garantizada)\b/.test(s))flags.push("Posible promesa de ingresos engañosa.");
+if(/\b(baja|pierde|elimina|adelgaza)\b.{0,35}\b(kilos|kg|peso|grasa)\b/.test(s))flags.push("Afirmación sobre pérdida de peso: requiere revisión.");
+if(/\b(100% garantizado|resultados garantizados|resultados inmediatos|milagroso)\b/.test(s))flags.push("Posible garantía de resultados no comprobada.");
+if(kind==="recruitment"&&(channel==="meta_ads"||channel==="marketplace"))flags.push("Oportunidad multinivel: comprobar elegibilidad específica del canal antes de publicar.");
+if(kind==="supplement")flags.push("Suplemento: comprobar ingredientes, etiquetado, categoría y restricciones del canal.");
+out.replaceChildren();const h=document.createElement("strong");h.textContent=flags.length?"Requiere revisión humana":"Sin coincidencias en las reglas básicas; requiere validación";out.append(h);for(const flag of flags){const p=document.createElement("p");p.textContent=flag;out.append(p);}const note=document.createElement("p");note.textContent="No se revisaron imágenes, enlaces, contexto completo ni políticas vigentes. No se publicó contenido.";out.append(note);};
+})();
