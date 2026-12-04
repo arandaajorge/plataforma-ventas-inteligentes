@@ -14,4 +14,4 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.2.12
-      - run: deno test --no-prompt --allow-env=SHARKZEN_AI_ENABLED,SHARKZEN_OPENAI_API_KEY,SHARKZEN_OPENAI_MODEL supabase/functions/sharkzen-ai/pipeline_test.ts supabase/functions/sharkzen-ai/response-shield_test.ts supabase/functions/sharkzen-ai/provider_test.ts
+      - run: deno test --no-prompt --allow-env=SHARKZEN_AI_ENABLED,SHARKZEN_OPENAI_API_KEY,SHARKZEN_OPENAI_MODEL supabase/functions/sharkzen-ai/pipeline_test.ts supabase/functions/sharkzen-ai/response-shield_test.ts supabase/functions/sharkzen-ai/provider_test.ts supabase/functions/sharkzen-ai/pilot_test.ts
