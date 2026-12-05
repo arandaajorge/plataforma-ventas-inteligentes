@@ -15,6 +15,8 @@ const logoutButton = document.getElementById("logoutButton");
 
 
 async function mostrarPanel(user) {
+  document.documentElement.classList.remove("sz-auth-loading");
+  document.getElementById("szAuthLoading")?.setAttribute("hidden","");
   if (!user) {
     dashboard.classList.add("hidden");
     accessSection.classList.remove("hidden");
@@ -106,7 +108,7 @@ loginForm.addEventListener("submit", async function(event) {
     }
 
     mostrarMensaje("¡Bienvenido!");
-    mostrarPanel(data.user);
+    document.getElementById("password").value = "";
 
   } catch (error) {
     mostrarMensaje(
@@ -129,7 +131,6 @@ logoutButton.addEventListener("click", async function() {
       throw error;
     }
 
-    mostrarPanel(null);
     mostrarMensaje("Sesión cerrada correctamente.");
 
   } catch (error) {
@@ -159,12 +160,11 @@ async function comprobarSesion() {
 // Escuchar cambios de autenticación
 supabaseClient.auth.onAuthStateChange(
   function(event, session) {
-    mostrarPanel(session?.user || null);
+    setTimeout(() => mostrarPanel(session?.user || null), 0);
   }
 );
 
-// Inicializar aplicación
-comprobarSesion();
+// La sesión inicial se recupera mediante INITIAL_SESSION.
 
 // ======================================
 // INF3X - MÓDULO DE PRODUCTOS
