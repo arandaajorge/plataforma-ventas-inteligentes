@@ -18,4 +18,4 @@ jobs:
             node --check "$file" || exit 1
           done
       - name: Video regression tests
-        run: node --test tests/video-gallery.test.cjs
+        run: node --test tests/*.test.cjs
