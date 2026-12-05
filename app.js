@@ -15,6 +15,8 @@ const logoutButton = document.getElementById("logoutButton");
 
 
 async function mostrarPanel(user) {
+  document.documentElement.classList.remove("sz-auth-loading");
+  document.getElementById("szAuthLoading")?.setAttribute("hidden","");
   if (!user) {
     dashboard.classList.add("hidden");
     accessSection.classList.remove("hidden");
