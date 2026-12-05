@@ -15,4 +15,4 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.2.12
-      - run: deno test --no-prompt supabase/functions/sharkzen-connect/signature_test.ts
+      - run: deno test --no-prompt supabase/functions/sharkzen-connect/signature_test.ts supabase/functions/sharkzen-connect/gateway_test.ts
