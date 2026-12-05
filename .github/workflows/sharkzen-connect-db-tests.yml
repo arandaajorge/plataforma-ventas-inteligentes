@@ -4,6 +4,9 @@ on:
     branches: [development-inf3x]
     paths:
       - 'supabase/tests/connect_dedup.sql'
+      - 'supabase/tests/connect_storage.sql'
+      - 'supabase/migrations/*connect_identities.sql'
+      - 'supabase/migrations/*connect_inbound_messages.sql'
       - 'supabase/migrations/*connect_accounts.sql'
       - 'supabase/migrations/*connect_event_keys.sql'
       - '.github/workflows/sharkzen-connect-db-tests.yml'
@@ -39,3 +42,5 @@ jobs:
           for pid in "${pids[@]}"; do wait "$pid"; done
           test "$(grep -hxc reserved "$tmp"/* | awk '{s+=$1} END {print s}')" = 1
           test "$(grep -hxc duplicate "$tmp"/* | awk '{s+=$1} END {print s}')" = 19
+
+      - run: psql -h localhost -U postgres -d postgres -f supabase/tests/connect_storage.sql
