@@ -17,23 +17,14 @@ Deno.test("invalid configuration and failed responses reject",async()=>{
  let failed=false;try{await createStorageBridge(key,async()=>response()).store(event);}catch{failed=true;}if(!failed)throw Error("accepted failure");
  }
 });
-Deno.test("duplicate requires exact account, sender, id and body",async()=>{
- const id="00000000-0000-0000-0000-000000000101";
- const row={event_id:event.event_id,external_sender_id:event.sender,body:event.body};
- for(const [rows,expected] of [[ [row],true ],[[],false],[[{...row,body:"different"}],false],[[{...row,external_sender_id:"999"}],false],[[{...row,event_id:"other"}],false]] as const){
- const bridge=createStorageBridge(key,async(input)=>{
- const u=new URL(String(input));
- if(u.pathname.endsWith("/connect_accounts")){
- if(u.searchParams.get("external_account_id")!=="eq.101"||u.searchParams.get("enabled")!=="eq.true"||u.searchParams.get("verified_at")!=="not.is.null")throw Error("account filter");
- return json([{id}]);
- }
- if(u.searchParams.get("account_id")!=="eq."+id||u.searchParams.get("event_id")!=="eq."+event.event_id)throw Error("message filter");
- return json(rows);
+Deno.test("duplicate confirmation uses exact RPC arguments",async()=>{
+ for(const expected of [true,false]){
+ const bridge=createStorageBridge(key,async(input,init)=>{
+ if(!String(input).endsWith("/rpc/confirm_connect_duplicate")||init?.method!=="POST")throw Error("rpc");
+ const p=JSON.parse(String(init.body));
+ if(p.p_channel!==event.channel||p.p_external_account_id!==event.external_account_id||p.p_event_id!==event.event_id||p.p_sender!==event.sender||p.p_body!==event.body)throw Error("parameters");
+ return json(expected);
  });
- if(await bridge.confirmDuplicate(event)!==expected)throw Error("duplicate");
+ if(await bridge.confirmDuplicate(event)!==expected)throw Error("confirmation");
  }
-});
-Deno.test("unknown account does not query messages",async()=>{
- let calls=0;const bridge=createStorageBridge(key,async()=>{calls++;return json([]);});
- if(await bridge.confirmDuplicate(event)||calls!==1)throw Error("unknown account");
 });
