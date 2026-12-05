@@ -15,13 +15,9 @@ export function createStorageBridge(secret:string,fetcher:typeof fetch=fetch){
  throw Error("STORAGE_RESPONSE");
  },
  async confirmDuplicate(e:WhatsAppEvent):Promise<boolean>{
- // Account relation is not a direct foreign key; use a separate account lookup instead.
- const a=new URLSearchParams({select:"id",channel:"eq."+e.channel,external_account_id:"eq."+e.external_account_id,enabled:"eq.true",verified_at:"not.is.null",limit:"2"});
- const accounts=await request("connect_accounts?"+a,{method:"GET"});
- if(!Array.isArray(accounts)||accounts.length!==1||typeof accounts[0]?.id!=="string"||!/^[0-9a-f-]{36}$/i.test(accounts[0].id))return false;
- const m=new URLSearchParams({select:"event_id,external_sender_id,body",account_id:"eq."+accounts[0].id,event_id:"eq."+e.event_id,limit:"2"});
- const rows=await request("connect_inbound_messages?"+m,{method:"GET"});
- return Array.isArray(rows)&&rows.length===1&&rows[0]?.event_id===e.event_id&&rows[0]?.external_sender_id===e.sender&&rows[0]?.body===e.body;
+ const r=await request("rpc/confirm_connect_duplicate",{method:"POST",body:JSON.stringify({p_channel:e.channel,p_external_account_id:e.external_account_id,p_event_id:e.event_id,p_sender:e.sender,p_body:e.body})});
+ if(typeof r!=="boolean")throw Error("STORAGE_RESPONSE");
+ return r;
  }
  };
 }
