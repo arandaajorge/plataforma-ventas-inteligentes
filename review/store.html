@@ -1,1 +1,18 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SHARKZEN Store</title><link rel="stylesheet" href="market.css?v=20261205r4"><link rel="stylesheet" href="sharkzen.css?v=20261205r4"><link rel="stylesheet" href="video-gallery.css?v=20261205r4"></head><body><header><a href="market.html">SHARKZEN MARKET</a><a href="index.html">Mi cuenta</a></header><main><section id="catalogo"><h1 id="storeTitle">Tienda SHARKZEN</h1><p id="storeBio"></p><div id="storeVideos" hidden></div><p id="storeStatus" role="status">Cargando tienda…</p><div id="storeProducts" class="cards"></div></section><section id="funnel" class="business" hidden><h2>Conecta con tu distribuidor</h2><p>Selecciona qué información te interesa.</p><div class="filters"><button type="button" data-intent="purchase" aria-pressed="false">Comprar productos</button><button type="button" data-intent="recruitment" aria-pressed="false">Conocer la oportunidad comercial</button></div><p data-description aria-live="polite"></p><p data-preview hidden></p></section></main><footer>Compra y afiliación externas pendientes de validación.</footer><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js?v=20261205r4"></script><script src="video-gallery.js?v=20261205r4"></script><script src="store-videos.js?v=20261205r4"></script><script src="store.js?v=20261205r4"></script><script src="funnels.js?v=20261205r4"></script></body></html>
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sharkzen Store</title>
+  <script>
+    const destination = new URL("../store.html", location.href);
+    destination.search = location.search;
+    destination.hash = location.hash;
+    location.replace(destination.href);
+  </script>
+</head>
+<body>
+  <p>Esta página se movió a la versión principal.</p>
+  <a href="../store.html">Ir a Sharkzen Store</a>
+</body>
+</html>

@@ -1,8 +1,11 @@
 import type {WhatsAppEvent} from "./whatsapp.ts";
 import type {StorageResult} from "./whatsapp-pipeline.ts";
-export function createStorageBridge(secret:string,fetcher:typeof fetch=fetch){
+export function createStorageBridge(projectUrl:string,secret:string,fetcher:typeof fetch=fetch){
  if(!secret.startsWith("sb_secret_"))throw Error("STORAGE_CONFIG");
- const base="https://gsnzwgsnmidelkyztjag.supabase.co/rest/v1/";
+ const url=URL.parse(projectUrl);
+ if(!url||url.protocol!=="https:"||url.username||url.password||
+    url.pathname!=="/"||url.search||url.hash)throw Error("STORAGE_CONFIG");
+ const base=new URL("/rest/v1/",url).href;
  async function request(path:string,init:RequestInit):Promise<unknown>{
  const response=await fetcher(base+path,{...init,headers:{apikey:secret,"Content-Type":"application/json"},redirect:"error",signal:AbortSignal.timeout(8000)});
  if(!response.ok)throw Error("STORAGE_UNAVAILABLE");
