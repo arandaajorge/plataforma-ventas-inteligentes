@@ -32,12 +32,12 @@ const assert=require('node:assert/strict');
  assert.equal(await gallery.locator('iframe').count(),0);
  await page.goto('about:blank');
  await page.evaluate(()=>{
- document.body.innerHTML='<input id="search"><select id="sort"><option value="recent">Recientes</option></select><span id="count"></span><p id="status"></p><div id="cards"></div><dialog id="detail"><button id="close">Cerrar</button><div id="detailBody"></div></dialog>';
+ document.body.innerHTML='<input id="search"><select id="marketCategory" hidden><option value="">Todas</option></select><select id="sort"><option value="recent">Recientes</option></select><span id="count"></span><p id="status"></p><div id="cards"></div><dialog id="detail"><button id="close">Cerrar</button><div id="detailBody"></div></dialog>';
  window.supabaseClient={
  from(table){
  const query={select(){return query},eq(){return query},order(){return query},in(){return query},limit(){return query},
  then(resolve,reject){
- const data=table==='products'?[{name:'Café',company_id:'demo',price:80,image_urls:['demo/primera.png','demo/segunda.png']}]:[];
+ const data=table==='products'?[{name:'Café',company_id:'demo',price:80,categories:{name:'Bebidas',company_id:'demo'},image_urls:['demo/primera.png','demo/segunda.png']},{name:'Galletas',company_id:'demo',price:30,categories:{name:'Alimentos',company_id:'demo'}}]:[];
  return Promise.resolve({data,error:null}).then(resolve,reject);
  }};
  return query;
@@ -46,6 +46,11 @@ const assert=require('node:assert/strict');
  };
  });
  await page.addScriptTag({content:require('node:fs').readFileSync(require('node:path').join(__dirname,'../market.js'),'utf8')});
+ await page.locator('#marketCategory option[value=bebidas]').waitFor({state:'attached'});
+ await page.locator('#marketCategory').selectOption('alimentos');
+ assert.match(await page.locator('#cards').innerText(),/Galletas/);
+ assert.doesNotMatch(await page.locator('#cards').innerText(),/Café/);
+ await page.locator('#marketCategory').selectOption('bebidas');
  await page.locator('#search').fill('cafe');
  await page.getByRole('button',{name:'Ver producto'}).click();
  const detail=page.locator('#detail');

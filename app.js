@@ -27,6 +27,8 @@ async function mostrarPanel(user) {
 
     productsPanel.classList.add("hidden");
 
+    restablecerCategorias();
+
     // Limpiar cualquier edición pendiente
     cancelarEdicionProducto();
 
@@ -178,6 +180,90 @@ const productForm = document.getElementById("productForm");
 const productMessage = document.getElementById("productMessage");
 const productsList = document.getElementById("productsList");
 
+const productCategory = document.getElementById("productCategory");
+const newProductCategory = document.getElementById("newProductCategory");
+const addProductCategory = document.getElementById("addProductCategory");
+const categoryMessage = document.getElementById("categoryMessage");
+let categoriasProducto = new Map();
+let revisionCategorias = 0;
+
+function agregarOpcionCategoria(categoria) {
+  const opcion = document.createElement("option");
+  opcion.value = categoria.id;
+  opcion.textContent = categoria.name;
+  productCategory.append(opcion);
+  categoriasProducto.set(categoria.id, categoria.name);
+}
+
+function restablecerCategorias() {
+  revisionCategorias++;
+  categoriasProducto = new Map();
+  productCategory.options.length = 1;
+  productCategory.value = "";
+  productCategory.disabled = true;
+  addProductCategory.disabled = true;
+  newProductCategory.value = "";
+  categoryMessage.textContent = "";
+}
+
+async function cargarCategorias(empresaId) {
+  const revision = revisionCategorias;
+  const { data, error } = await supabaseClient.from("categories")
+    .select("id,name").eq("company_id", empresaId).order("name");
+  if (empresaActualId !== empresaId || revision !== revisionCategorias) return;
+  if (error) {
+    categoryMessage.textContent = "No se pudieron cargar las categorías.";
+    return;
+  }
+  data.forEach(agregarOpcionCategoria);
+  productCategory.disabled = false;
+  addProductCategory.disabled = false;
+}
+
+newProductCategory.addEventListener("keydown", function(event) {
+  if (event.key === "Enter" && !event.isComposing) {
+    event.preventDefault();
+    addProductCategory.click();
+  }
+});
+
+addProductCategory.addEventListener("click", async function() {
+  const empresaId = empresaActualId;
+  const nombre = newProductCategory.value.trim();
+  if (!empresaId || !puedeAdministrarProductos || addProductCategory.disabled) return;
+  if (!nombre) {
+    categoryMessage.textContent = "Escribe el nombre de la categoría.";
+    return;
+  }
+  const productoId = productoEditandoId;
+  const revision = revisionCategorias;
+  addProductCategory.disabled = true;
+  try {
+    const { data, error } = await supabaseClient.from("categories")
+      .insert({ company_id: empresaId, name: nombre }).select("id,name").single();
+    if (empresaActualId !== empresaId || revision !== revisionCategorias) return;
+    if (error) {
+      categoryMessage.textContent = error.code === "23505"
+        ? "Ya existe una categoría con ese nombre."
+        : "No se pudo crear la categoría.";
+      return;
+    }
+    agregarOpcionCategoria(data);
+    if (productoEditandoId === productoId &&
+        !productForm.querySelector('button[type="submit"]').disabled) {
+      productCategory.value = data.id;
+    }
+    newProductCategory.value = "";
+    categoryMessage.textContent = "Categoría creada.";
+  } catch {
+    if (revision === revisionCategorias) categoryMessage.textContent = "No se pudo crear la categoría.";
+  } finally {
+    if (empresaActualId === empresaId && revision === revisionCategorias) {
+      addProductCategory.disabled = false;
+    }
+  }
+});
+
 function mensajeProducto(texto, error = false) {
   productMessage.textContent = texto;
   productMessage.style.color = error ? "#ff6b6b" : "#00D6A3";
@@ -188,6 +274,7 @@ async function cargarEmpresaProductos(user) {
   empresaActualId = null;
   puedeAdministrarProductos = false;
   productsPanel.classList.add("hidden");
+  restablecerCategorias();
 
   if (!user) return;
 
@@ -209,6 +296,7 @@ async function cargarEmpresaProductos(user) {
 
   productsPanel.classList.remove("hidden");
 
+  await cargarCategorias(empresaActualId);
   await cargarProductos();
 }
 
@@ -269,6 +357,14 @@ productForm.addEventListener("submit", async function(event) {
       stock,
       status: estado
     };
+
+    if (!productCategory.disabled) {
+      const categoria = productCategory.value;
+      if (categoria && !categoriasProducto.has(categoria)) {
+        throw new Error("Selecciona una categoría de tu empresa.");
+      }
+      datosProducto.category_id = categoria || null;
+    }
 
     let rutasActuales = null;
     let nuevasRutas = [];
@@ -343,7 +439,7 @@ async function cargarProductos() {
   const { data, error } = await supabaseClient
     .from("products")
     
-.select("id, name, description, sku, price, stock, status, image_urls")
+.select("id, name, description, sku, price, stock, status, image_urls, category_id")
 
     .eq("company_id", empresaActualId)
     .order("created_at", { ascending: false });
@@ -495,6 +591,7 @@ function editarProducto(producto) {
   cancelarEdicionProducto();
   productoEditandoId = producto.id;
   cantidadImagenesExistentes = producto.image_urls?.length || 0;
+  productCategory.value = categoriasProducto.has(producto.category_id) ? producto.category_id : "";
 cancelEditButton.classList.remove("hidden");
   document.getElementById("productName").value =
     producto.name || "";

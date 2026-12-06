@@ -146,6 +146,18 @@
       placeholder="10"
     >
 
+    <label for="productCategory">Categoría</label>
+    <select id="productCategory" disabled>
+      <option value="">Sin categoría</option>
+    </select>
+    <details>
+      <summary>Nueva categoría</summary>
+      <label for="newProductCategory">Nombre de la categoría</label>
+      <input id="newProductCategory" type="text" maxlength="100">
+      <button id="addProductCategory" type="button" disabled>Crear categoría</button>
+      <p id="categoryMessage" role="status"></p>
+    </details>
+
     <label for="productStatus">Estado</label>
     <select id="productStatus">
       <option value="draft">Borrador</option>
@@ -243,7 +255,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   
 <script src="config.js?v=20261205r4"></script>
-<script src="app.js?v=20261205r5"></script>
+<script src="app.js?v=20261205r6"></script>
 
 
 <script src="commercial.js?v=20261205r4"></script>

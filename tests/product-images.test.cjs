@@ -116,3 +116,19 @@ test("an uncertain write preserves the uploaded object for reconciliation", asyn
   assert.deepEqual(app.events.map(event => event[0]), ["upload", "insert"]);
   assert.match(app.element("productMessage").textContent, /No se pudo confirmar/);
 });
+
+test("saves a category from the current company with the product", async () => {
+  const app = fixture();
+  app.evaluate('categoriasProducto.set("bebidas", "Bebidas")');
+  app.element("productCategory").value = "bebidas";
+  await app.save();
+  assert.equal(app.events.find(event => event[0] === "insert")[1].category_id, "bebidas");
+});
+
+test("rejects a category absent from the company list before uploading", async () => {
+  const app = fixture();
+  app.element("productCategory").value = "externa";
+  await app.save();
+  assert.deepEqual(app.events, []);
+  assert.match(app.element("productMessage").textContent, /categoría de tu empresa/);
+});
