@@ -30,7 +30,7 @@ const assert=require('node:assert/strict');
  assert.match(await gallery.locator('h3').innerText(),/Primero/);
  await page.evaluate(()=>window.SharkzenVideos.clear(document.getElementById('testGallery')));
  assert.equal(await gallery.locator('iframe').count(),0);
- await page.goto('http://127.0.0.1:8765/store.html');
+ await page.goto('about:blank');
  await page.evaluate(()=>{
  document.body.replaceChildren();
  document.body.innerHTML='<select id="commercialCompany"><option value="demo">Demo</option></select><div id="commercialPanel"><section><h3>SHARKZEN AI · Asistente comercial</h3></section></div>';
@@ -43,7 +43,7 @@ const assert=require('node:assert/strict');
  }};return q;
  }};
  });
- await page.addScriptTag({url:'http://127.0.0.1:8765/sales-assistant.js'});
+ await page.addScriptTag({content:require('node:fs').readFileSync(require('node:path').join(__dirname,'../sales-assistant.js'),'utf8')});
  const form=page.locator('#commercialPanel form').first();
  await form.locator('[name=product] option[value=p]').waitFor({state:'attached'});
  await page.evaluate(()=>{
