@@ -32,6 +32,31 @@ const assert=require('node:assert/strict');
  assert.equal(await gallery.locator('iframe').count(),0);
  await page.goto('about:blank');
  await page.evaluate(()=>{
+ document.body.innerHTML='<input id="search"><select id="sort"><option value="recent">Recientes</option></select><span id="count"></span><p id="status"></p><div id="cards"></div><dialog id="detail"><button id="close">Cerrar</button><div id="detailBody"></div></dialog>';
+ window.supabaseClient={
+ from(table){
+ const query={select(){return query},eq(){return query},order(){return query},in(){return query},limit(){return query},
+ then(resolve,reject){
+ const data=table==='products'?[{name:'Café',company_id:'demo',price:80,image_urls:['demo/primera.png','demo/segunda.png']}]:[];
+ return Promise.resolve({data,error:null}).then(resolve,reject);
+ }};
+ return query;
+ },
+ storage:{from(){return {getPublicUrl(path){return {data:{publicUrl:'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#'+path}}}}}}
+ };
+ });
+ await page.addScriptTag({content:require('node:fs').readFileSync(require('node:path').join(__dirname,'../market.js'),'utf8')});
+ await page.locator('#search').fill('cafe');
+ await page.getByRole('button',{name:'Ver producto'}).click();
+ const detail=page.locator('#detail');
+ assert.match(await detail.locator('img').getAttribute('src'),/primera/);
+ await detail.getByRole('button',{name:'Foto siguiente'}).click();
+ assert.match(await detail.locator('img').getAttribute('src'),/segunda/);
+ assert.equal(await detail.getByRole('button',{name:'Foto siguiente'}).isDisabled(),true);
+ await detail.getByRole('button',{name:'Foto anterior'}).click();
+ assert.match(await detail.locator('[aria-live]').innerText(),/1 de 2/);
+ await page.goto('about:blank');
+ await page.evaluate(()=>{
  document.body.replaceChildren();
  document.body.innerHTML='<select id="commercialCompany"><option value="demo">Demo</option></select><div id="commercialPanel"><section><h3>SHARKZEN AI · Asistente comercial</h3></section></div>';
  window.supabaseClient={auth:{onAuthStateChange(){}},from(table){
