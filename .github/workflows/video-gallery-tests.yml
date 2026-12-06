@@ -1,0 +1,22 @@
+name: Video gallery tests
+on:
+  push:
+    branches: [development-inf3x]
+    paths:
+      - video-gallery.js
+      - distributor-videos.js
+      - store-videos.js
+      - tests/video-gallery.test.cjs
+      - .github/workflows/video-gallery-tests.yml
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check video-gallery.js && node --check distributor-videos.js && node --check store-videos.js
+      - run: node --test tests/video-gallery.test.cjs

@@ -15,6 +15,8 @@ const logoutButton = document.getElementById("logoutButton");
 
 
 async function mostrarPanel(user) {
+  document.documentElement.classList.remove("sz-auth-loading");
+  document.getElementById("szAuthLoading")?.setAttribute("hidden","");
   if (!user) {
     dashboard.classList.add("hidden");
     accessSection.classList.remove("hidden");
@@ -24,6 +26,8 @@ async function mostrarPanel(user) {
     puedeAdministrarProductos = false;
 
     productsPanel.classList.add("hidden");
+
+    restablecerCategorias();
 
     // Limpiar cualquier edición pendiente
     cancelarEdicionProducto();
@@ -106,7 +110,7 @@ loginForm.addEventListener("submit", async function(event) {
     }
 
     mostrarMensaje("¡Bienvenido!");
-    mostrarPanel(data.user);
+    document.getElementById("password").value = "";
 
   } catch (error) {
     mostrarMensaje(
@@ -129,7 +133,6 @@ logoutButton.addEventListener("click", async function() {
       throw error;
     }
 
-    mostrarPanel(null);
     mostrarMensaje("Sesión cerrada correctamente.");
 
   } catch (error) {
@@ -159,12 +162,11 @@ async function comprobarSesion() {
 // Escuchar cambios de autenticación
 supabaseClient.auth.onAuthStateChange(
   function(event, session) {
-    mostrarPanel(session?.user || null);
+    setTimeout(() => mostrarPanel(session?.user || null), 0);
   }
 );
 
-// Inicializar aplicación
-comprobarSesion();
+// La sesión inicial se recupera mediante INITIAL_SESSION.
 
 // ======================================
 // INF3X - MÓDULO DE PRODUCTOS
@@ -178,6 +180,90 @@ const productForm = document.getElementById("productForm");
 const productMessage = document.getElementById("productMessage");
 const productsList = document.getElementById("productsList");
 
+const productCategory = document.getElementById("productCategory");
+const newProductCategory = document.getElementById("newProductCategory");
+const addProductCategory = document.getElementById("addProductCategory");
+const categoryMessage = document.getElementById("categoryMessage");
+let categoriasProducto = new Map();
+let revisionCategorias = 0;
+
+function agregarOpcionCategoria(categoria) {
+  const opcion = document.createElement("option");
+  opcion.value = categoria.id;
+  opcion.textContent = categoria.name;
+  productCategory.append(opcion);
+  categoriasProducto.set(categoria.id, categoria.name);
+}
+
+function restablecerCategorias() {
+  revisionCategorias++;
+  categoriasProducto = new Map();
+  productCategory.options.length = 1;
+  productCategory.value = "";
+  productCategory.disabled = true;
+  addProductCategory.disabled = true;
+  newProductCategory.value = "";
+  categoryMessage.textContent = "";
+}
+
+async function cargarCategorias(empresaId) {
+  const revision = revisionCategorias;
+  const { data, error } = await supabaseClient.from("categories")
+    .select("id,name").eq("company_id", empresaId).order("name");
+  if (empresaActualId !== empresaId || revision !== revisionCategorias) return;
+  if (error) {
+    categoryMessage.textContent = "No se pudieron cargar las categorías.";
+    return;
+  }
+  data.forEach(agregarOpcionCategoria);
+  productCategory.disabled = false;
+  addProductCategory.disabled = false;
+}
+
+newProductCategory.addEventListener("keydown", function(event) {
+  if (event.key === "Enter" && !event.isComposing) {
+    event.preventDefault();
+    addProductCategory.click();
+  }
+});
+
+addProductCategory.addEventListener("click", async function() {
+  const empresaId = empresaActualId;
+  const nombre = newProductCategory.value.trim();
+  if (!empresaId || !puedeAdministrarProductos || addProductCategory.disabled) return;
+  if (!nombre) {
+    categoryMessage.textContent = "Escribe el nombre de la categoría.";
+    return;
+  }
+  const productoId = productoEditandoId;
+  const revision = revisionCategorias;
+  addProductCategory.disabled = true;
+  try {
+    const { data, error } = await supabaseClient.from("categories")
+      .insert({ company_id: empresaId, name: nombre }).select("id,name").single();
+    if (empresaActualId !== empresaId || revision !== revisionCategorias) return;
+    if (error) {
+      categoryMessage.textContent = error.code === "23505"
+        ? "Ya existe una categoría con ese nombre."
+        : "No se pudo crear la categoría.";
+      return;
+    }
+    agregarOpcionCategoria(data);
+    if (productoEditandoId === productoId &&
+        !productForm.querySelector('button[type="submit"]').disabled) {
+      productCategory.value = data.id;
+    }
+    newProductCategory.value = "";
+    categoryMessage.textContent = "Categoría creada.";
+  } catch {
+    if (revision === revisionCategorias) categoryMessage.textContent = "No se pudo crear la categoría.";
+  } finally {
+    if (empresaActualId === empresaId && revision === revisionCategorias) {
+      addProductCategory.disabled = false;
+    }
+  }
+});
+
 function mensajeProducto(texto, error = false) {
   productMessage.textContent = texto;
   productMessage.style.color = error ? "#ff6b6b" : "#00D6A3";
@@ -188,6 +274,7 @@ async function cargarEmpresaProductos(user) {
   empresaActualId = null;
   puedeAdministrarProductos = false;
   productsPanel.classList.add("hidden");
+  restablecerCategorias();
 
   if (!user) return;
 
@@ -209,6 +296,7 @@ async function cargarEmpresaProductos(user) {
 
   productsPanel.classList.remove("hidden");
 
+  await cargarCategorias(empresaActualId);
   await cargarProductos();
 }
 
@@ -247,156 +335,98 @@ productForm.addEventListener("submit", async function(event) {
     return;
   }
 
-console.log(
-  "INF3X - Fotografías seleccionadas:",
-  imagenesSeleccionadas.length
-);
+  if (boton.disabled) return;
 
-if (productImagesInput.files.length > 0 &&
-    imagenesSeleccionadas.length === 0) {
-  mensajeProducto(
-    "Las fotografías no están preparadas para subir. Selecciónalas nuevamente.",
-    true
-  );
-  return;
-}
+  const empresaId = empresaActualId;
+  const estabaEditando = Boolean(productoEditandoId);
+  const productoId = productoEditandoId || crypto.randomUUID();
+  const archivos = [...imagenesSeleccionadas];
 
   boton.disabled = true;
+  cancelEditButton.disabled = true;
+  productImagesInput.disabled = true;
+  productsList.inert = true;
   mensajeProducto("Guardando producto...");
 
   try {
-    
-const datosProducto = {
-  name: nombre,
-  description: descripcion || null,
-  sku: sku || null,
-  price: precio,
-  stock: stock,
-  status: estado
-};
+    const datosProducto = {
+      name: nombre,
+      description: descripcion || null,
+      sku: sku || null,
+      price: precio,
+      stock,
+      status: estado
+    };
 
-let resultado;
-
-if (productoEditandoId) {
-  resultado = await supabaseClient
-    .from("products")
-    .update(datosProducto)
-    .eq("id", productoEditandoId)
-    .eq("company_id", empresaActualId)
-    .select("id")
-    .single();
-} else {
-  resultado = await supabaseClient
-    .from("products")
-    .insert({
-      ...datosProducto,
-      company_id: empresaActualId
-    })
-    .select("id")
-    .single();
-}
-
-
-const { data: productoGuardado, error } = resultado;
-
-if (error) throw error;
-
-// Subir fotografías seleccionadas
-if (imagenesSeleccionadas.length > 0) {
-  const productoId = productoGuardado.id;
-
-  // Consultar las fotografías existentes
-  const { data: productoActual, error: consultaError } =
-    await supabaseClient
-      .from("products")
-      .select("image_urls")
-      .eq("id", productoId)
-      .eq("company_id", empresaActualId)
-      .single();
-
-  if (consultaError) throw consultaError;
-
-  const imagenesExistentes =
-    productoActual.image_urls || [];
-
-  if (
-    imagenesExistentes.length +
-    imagenesSeleccionadas.length > MAX_PRODUCT_IMAGES
-  ) {
-    throw new Error(
-      "El producto puede tener máximo 5 fotografías en total."
-    );
-  }
-
-  mensajeProducto("Subiendo fotografías...");
-
-  const nuevasRutas =
-    await subirFotografiasProducto(productoId);
-
-  const todasLasImagenes = [
-    ...imagenesExistentes,
-    ...nuevasRutas
-  ];
-
-  const { data: productoActualizado, error: imagenError } =
-    await supabaseClient
-      .from("products")
-      .update({
-        image_urls: todasLasImagenes
-      })
-      .eq("id", productoId)
-      .eq("company_id", empresaActualId)
-      .select("id")
-      .single();
-
-  if (imagenError) {
-    // Intentar retirar archivos que no quedaron vinculados
-    const { error: limpiezaError } =
-      await supabaseClient.storage
-        .from("product-images")
-        .remove(nuevasRutas);
-
-    if (limpiezaError) {
-      console.error("Error al limpiar imágenes:", limpiezaError);
+    if (!productCategory.disabled) {
+      const categoria = productCategory.value;
+      if (categoria && !categoriasProducto.has(categoria)) {
+        throw new Error("Selecciona una categoría de tu empresa.");
+      }
+      datosProducto.category_id = categoria || null;
     }
 
-    throw imagenError;
-  }
-}
+    let rutasActuales = null;
+    let nuevasRutas = [];
 
+    if (archivos.length) {
+      if (estabaEditando) {
+        const { data, error } = await supabaseClient.from("products")
+          .select("image_urls").eq("id", productoId).eq("company_id", empresaId)
+          .single();
+        if (error) throw error;
+        rutasActuales = data.image_urls;
+      }
 
-    
-const estabaEditando = Boolean(productoEditandoId);
+      const existentes = rutasActuales || [];
+      if (existentes.length + archivos.length > MAX_PRODUCT_IMAGES) {
+        throw new Error("El producto puede tener máximo 5 fotografías en total.");
+      }
 
+      mensajeProducto("Subiendo fotografías...");
+      nuevasRutas = await subirFotografiasProducto(empresaId, productoId, archivos);
+      datosProducto.image_urls = [...existentes, ...nuevasRutas];
+    }
 
-productForm.reset();
+    let consulta;
+    if (estabaEditando) {
+      consulta = supabaseClient.from("products").update(datosProducto)
+        .eq("id", productoId).eq("company_id", empresaId);
+      if (archivos.length) {
+        // Evitar que una edición simultánea reemplace las rutas de otra.
+        consulta = filtrarFotosActuales(consulta, rutasActuales);
+      }
+    } else {
+      consulta = supabaseClient.from("products").insert({
+        ...datosProducto, id: productoId, company_id: empresaId
+      });
+    }
 
-// Limpiar fotografías seleccionadas
-imagenesSeleccionadas = [];
-productImagesInput.value = "";
-productImagesPreview.replaceChildren();
+    const { data, error, status } = await consulta.select("id").maybeSingle();
+    if (error || !data) {
+      if (!error || (status >= 400 && status < 500 && status !== 408)) {
+        await limpiarSubidaProducto(nuevasRutas);
+      }
+      if (error && (!status || status === 408 || status >= 500)) {
+        throw new Error("No se pudo confirmar el guardado. Revisa la lista de productos antes de reintentar.");
+      }
+      throw error || new Error("No se aplicó el guardado. Es posible que el producto haya cambiado en otra sesión.");
+    }
 
-// Restablecer edición
-productoEditandoId = null;
-    cantidadImagenesExistentes = 0;
-cancelEditButton.classList.add("hidden");
-
-productForm.querySelector('button[type="submit"]')
-  .textContent = "Guardar producto";
-
-mensajeProducto(
-  estabaEditando
-    ? "Producto actualizado correctamente."
-    : "Producto registrado correctamente."
-);
-
+    if (empresaActualId !== empresaId) return;
+    cancelarEdicionProducto();
+    mensajeProducto(estabaEditando
+      ? "Producto actualizado correctamente."
+      : "Producto registrado correctamente.");
     await cargarProductos();
-
   } catch (error) {
     console.error("Error al guardar:", error);
-    mensajeProducto("Error: " + error.message, true);
+    if (empresaActualId === empresaId) mensajeProducto("Error: " + error.message, true);
   } finally {
     boton.disabled = false;
+    cancelEditButton.disabled = false;
+    productImagesInput.disabled = false;
+    productsList.inert = false;
   }
 });
 
@@ -409,7 +439,7 @@ async function cargarProductos() {
   const { data, error } = await supabaseClient
     .from("products")
     
-.select("id, name, description, sku, price, stock, status, image_urls")
+.select("id, name, description, sku, price, stock, status, image_urls, category_id")
 
     .eq("company_id", empresaActualId)
     .order("created_at", { ascending: false });
@@ -443,7 +473,7 @@ const galeria = document.createElement("div");
 galeria.className = "product-gallery";
 
 const imagenes = producto.image_urls || [];
-cantidadImagenesExistentes = imagenes.length;
+
 
 imagenes.forEach(function(ruta) {
   const { data } = supabaseClient.storage
@@ -558,7 +588,10 @@ let productoEditandoId = null;
 function editarProducto(producto) {
   if (!puedeAdministrarProductos || !empresaActualId) return;
 
+  cancelarEdicionProducto();
   productoEditandoId = producto.id;
+  cantidadImagenesExistentes = producto.image_urls?.length || 0;
+  productCategory.value = categoriasProducto.has(producto.category_id) ? producto.category_id : "";
 cancelEditButton.classList.remove("hidden");
   document.getElementById("productName").value =
     producto.name || "";
@@ -597,6 +630,7 @@ const cancelEditButton =
 
 function cancelarEdicionProducto() {
   productoEditandoId = null;
+  cantidadImagenesExistentes = 0;
 
   productForm.reset();
 
@@ -727,23 +761,21 @@ productImagesInput.addEventListener("change", function() {
 // INF3X - SUBIR FOTOGRAFÍAS A SUPABASE
 // ======================================
 
-async function subirFotografiasProducto(productoId) {
-  if (!empresaActualId || !puedeAdministrarProductos) {
-    throw new Error("No tienes permisos para subir fotografías.");
+async function limpiarSubidaProducto(rutas) {
+  if (!rutas.length) return;
+  try {
+    const { error } = await supabaseClient.storage.from("product-images").remove(rutas);
+    if (error) throw error;
+  } catch (error) {
+    console.error("No se pudieron limpiar las fotografías de este intento:", error);
   }
+}
 
-  if (imagenesSeleccionadas.length === 0) {
-    return [];
-  }
-
-  if (imagenesSeleccionadas.length > MAX_PRODUCT_IMAGES) {
-    throw new Error("Máximo 5 fotografías por selección.");
-  }
-
+async function subirFotografiasProducto(empresaId, productoId, archivos) {
   const rutasSubidas = [];
 
   try {
-    for (const archivo of imagenesSeleccionadas) {
+    for (const archivo of archivos) {
       if (
         !ALLOWED_IMAGE_TYPES.includes(archivo.type) ||
         archivo.size > MAX_IMAGE_SIZE
@@ -761,7 +793,7 @@ async function subirFotografiasProducto(productoId) {
         crypto.randomUUID() + "." + extension;
 
       const ruta =
-        empresaActualId + "/" +
+        empresaId + "/" +
         productoId + "/" +
         nombreArchivo;
 
@@ -780,21 +812,7 @@ async function subirFotografiasProducto(productoId) {
     return rutasSubidas;
 
   } catch (error) {
-    // Limpiar archivos de esta subida incompleta
-    if (rutasSubidas.length > 0) {
-      const { error: cleanupError } =
-        await supabaseClient.storage
-          .from("product-images")
-          .remove(rutasSubidas);
-
-      if (cleanupError) {
-        console.error(
-          "No se pudieron limpiar las fotografías:",
-          cleanupError
-        );
-      }
-    }
-
+    await limpiarSubidaProducto(rutasSubidas);
     throw error;
   }
 }
@@ -804,69 +822,43 @@ async function subirFotografiasProducto(productoId) {
 ====================================== */
 
 
+function filtrarFotosActuales(consulta, rutas) {
+  if (rutas === null) return consulta.is("image_urls", null);
+  const literalArray = "{" + rutas.map(ruta => JSON.stringify(ruta)).join(",") + "}";
+  return consulta.eq("image_urls", literalArray);
+}
+
 async function eliminarFotografiaProducto(productoId, ruta) {
-  if (!empresaActualId || !puedeAdministrarProductos) {
+  const empresaId = empresaActualId;
+  if (!empresaId || !puedeAdministrarProductos) {
     throw new Error("No tienes permisos para eliminar fotografías.");
   }
 
-  const { data: producto, error: consultaError } =
-    await supabaseClient
-      .from("products")
-      .select("image_urls")
-      .eq("id", productoId)
-      .eq("company_id", empresaActualId)
-      .single();
-
+  const { data: producto, error: consultaError } = await supabaseClient
+    .from("products").select("image_urls")
+    .eq("id", productoId).eq("company_id", empresaId).single();
   if (consultaError) throw consultaError;
 
   const imagenes = producto.image_urls || [];
-
-  if (!imagenes.includes(ruta)) {
+  if (!imagenes.includes(ruta) || !ruta.startsWith(empresaId + "/" + productoId + "/")) {
     throw new Error("La fotografía no pertenece al producto.");
   }
 
-  if (!ruta.startsWith(
-    empresaActualId + "/" + productoId + "/"
-  )) {
-    throw new Error("Ruta no autorizada.");
+  const consulta = supabaseClient.from("products")
+    .update({ image_urls: imagenes.filter(imagen => imagen !== ruta) })
+    .eq("id", productoId).eq("company_id", empresaId);
+  const { data, error } = await filtrarFotosActuales(consulta, imagenes)
+    .select("id").maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("El producto cambió. Recarga y vuelve a intentarlo.");
+
+  if (productoEditandoId === productoId && empresaActualId === empresaId) {
+    cantidadImagenesExistentes = imagenes.length - 1;
   }
 
-  // Primero eliminar el archivo de Storage
-  const { data: eliminados, error: storageError } =
-    await supabaseClient.storage
-      .from("product-images")
-      .remove([ruta]);
-
-  if (storageError) throw storageError;
-
-  // Verificar que Storage haya reportado el archivo eliminado
-  if (
-    !Array.isArray(eliminados) ||
-    !eliminados.some(archivo => archivo.name === ruta)
-  ) {
-    throw new Error(
-      "Storage no confirmó la eliminación del archivo."
-    );
+  const { data: eliminados, error: storageError } = await supabaseClient.storage
+    .from("product-images").remove([ruta]);
+  if (storageError || !eliminados?.some(archivo => archivo.name === ruta)) {
+    throw new Error("La foto se retiró del catálogo, pero Storage no confirmó el borrado del archivo.");
   }
-
-  // Después actualizar la base de datos
-  const nuevasImagenes = imagenes.filter(
-    imagen => imagen !== ruta
-  );
-
-  const { error: actualizacionError } =
-    await supabaseClient
-      .from("products")
-      .update({ image_urls: nuevasImagenes })
-      .eq("id", productoId)
-      .eq("company_id", empresaActualId);
-
-  if (actualizacionError) {
-    throw new Error(
-      "Archivo eliminado, pero no se pudo actualizar el producto: " +
-      actualizacionError.message
-    );
-  }
-
-  return true;
 }

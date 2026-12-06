@@ -1,0 +1,46 @@
+name: SHARKZEN Connect database tests
+on:
+  push:
+    branches: [development-inf3x]
+    paths:
+      - 'supabase/tests/connect_dedup.sql'
+      - 'supabase/tests/connect_storage.sql'
+      - 'supabase/migrations/*connect_identities.sql'
+      - 'supabase/migrations/*connect_inbound_messages.sql'
+      - 'supabase/migrations/*connect_accounts.sql'
+      - 'supabase/migrations/*connect_event_keys.sql'
+      - '.github/workflows/sharkzen-connect-db-tests.yml'
+permissions:
+  contents: read
+jobs:
+  dedup:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: synthetic-test-only
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: synthetic-test-only
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -h localhost -U postgres -d postgres -f supabase/tests/connect_dedup.sql
+      - name: Concurrent reservations
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          pids=()
+          for i in $(seq 1 20); do
+            psql -X -h localhost -U postgres -d postgres -Atq -v ON_ERROR_STOP=1 -c "set role service_role; select public.reserve_connect_event('whatsapp','101','concurrent');" > "$tmp/$i" &
+            pids+=("$!")
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+          test "$(grep -hxc reserved "$tmp"/* | awk '{s+=$1} END {print s}')" = 1
+          test "$(grep -hxc duplicate "$tmp"/* | awk '{s+=$1} END {print s}')" = 19
+
+      - run: psql -h localhost -U postgres -d postgres -f supabase/tests/connect_storage.sql

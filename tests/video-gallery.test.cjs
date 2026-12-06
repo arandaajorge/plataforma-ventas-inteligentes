@@ -1,0 +1,11 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const fs=require('node:fs');
+const path=require('node:path');
+const ctx={window:{},URL};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../video-gallery.js'),'utf8'),ctx);
+const parse=ctx.window.SharkzenVideos.parse;
+test('canonical YouTube links',()=>{for(const url of ['https://youtu.be/dQw4w9WgXcQ','https://www.youtube.com/watch?v=dQw4w9WgXcQ'])assert.equal(parse(url).url,'https://www.youtube.com/watch?v=dQw4w9WgXcQ');assert.equal(parse('https://www.youtube.com/shorts/dQw4w9WgXcQ').vertical,true)});
+test('TikTok full URL',()=>{assert.equal(parse('https://www.tiktok.com/@demo/video/1234567890123456789').embed,'https://www.tiktok.com/player/v1/1234567890123456789')});
+test('reject unsafe or unsupported URLs',()=>{for(const url of ['javascript:alert(1)','http://youtu.be/dQw4w9WgXcQ','https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ','https://user@youtube.com/watch?v=dQw4w9WgXcQ','https://youtu.be/short','https://youtu.be:444/dQw4w9WgXcQ','https://vm.tiktok.com/demo/'])assert.equal(parse(url),null,url)});
