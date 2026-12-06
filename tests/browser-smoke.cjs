@@ -30,6 +30,30 @@ const assert=require('node:assert/strict');
  assert.match(await gallery.locator('h3').innerText(),/Primero/);
  await page.evaluate(()=>window.SharkzenVideos.clear(document.getElementById('testGallery')));
  assert.equal(await gallery.locator('iframe').count(),0);
+ await page.goto('http://127.0.0.1:8765/store.html');
+ await page.evaluate(()=>{
+ document.body.replaceChildren();
+ document.body.innerHTML='<select id="commercialCompany"><option value="demo">Demo</option></select><div id="commercialPanel"><section><h3>SHARKZEN AI · Asistente comercial</h3></section></div>';
+ window.supabaseClient={auth:{onAuthStateChange(){}},from(table){
+ const filters={};let single=false;
+ const q={select(){return q},eq(k,v){filters[k]=v;return q},not(){return q},is(){return q},order(){return q},limit(){return q},maybeSingle(){single=true;return q},then(resolve,reject){
+ const rows=table==='leads'?[{id:'a',display_name:'Ana'},{id:'b',display_name:'Beto'}]:[{id:'p',name:'Producto demo',price:100}];
+ const selected=rows.filter(x=>!filters.id||x.id===filters.id);
+ return Promise.resolve({data:single?(selected[0]||null):selected,error:null}).then(resolve,reject);
+ }};return q;
+ }};
+ });
+ await page.addScriptTag({url:'http://127.0.0.1:8765/sales-assistant.js'});
+ const form=page.locator('#commercialPanel form').first();
+ await form.locator('[name=product] option[value=p]').waitFor({state:'attached'});
+ await page.evaluate(()=>{
+ for(const leadId of ['a','b'])document.dispatchEvent(new CustomEvent('sz:prepare-followup',{detail:{companyId:'demo',leadId}}));
+ });
+ await page.waitForFunction(()=>document.querySelector('#commercialPanel form [name=lead]').value==='b');
+ await form.locator('[name=product]').selectOption('p');
+ await form.getByRole('button',{name:'Preparar borrador'}).click();
+ await page.waitForFunction(()=>document.querySelector('#commercialPanel textarea').value.includes('Producto demo'));
+ assert.match(await page.locator('#commercialPanel textarea').first().inputValue(),/duda pendiente/);
  await page.close();
  }
  }finally{await browser.close()}
