@@ -14,6 +14,22 @@ const assert=require('node:assert/strict');
  const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);
  assert.equal(overflow,false,name+' horizontal overflow '+viewport.width);
  }
+ await page.goto('http://127.0.0.1:8765/store.html');
+ await page.evaluate(()=>{
+ const root=document.createElement('div');root.id='testGallery';document.body.append(root);
+ window.SharkzenVideos.gallery(root,[{title:'Primero',url:'https://youtu.be/dQw4w9WgXcQ'},{title:'Segundo',url:'https://www.youtube.com/shorts/abcdefghijk'}]);
+ });
+ const gallery=page.locator('#testGallery');
+ assert.equal(await gallery.locator('iframe').count(),1);
+ assert.match(await gallery.locator('h3').innerText(),/Primero/);
+ await gallery.getByRole('button',{name:'Video siguiente'}).click();
+ assert.match(await gallery.locator('h3').innerText(),/Segundo/);
+ assert.equal(await gallery.locator('iframe').count(),1);
+ assert.equal(await gallery.locator('.sz-video-stage.vertical').count(),1);
+ await gallery.getByRole('button',{name:'Video anterior'}).click();
+ assert.match(await gallery.locator('h3').innerText(),/Primero/);
+ await page.evaluate(()=>window.SharkzenVideos.clear(document.getElementById('testGallery')));
+ assert.equal(await gallery.locator('iframe').count(),0);
  await page.close();
  }
  }finally{await browser.close()}
